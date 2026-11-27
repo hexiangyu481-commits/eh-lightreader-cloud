@@ -21,6 +21,16 @@ const isGallery=(g,t)=>/^\d{1,12}$/.test(String(g))&&/^[a-z0-9]{6,64}$/i.test(St
 const clean=s=>String(s||"").replace(/<[^>]+>/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/\s+/g," ").trim();
 const attrs=s=>{let result={};for(let m of String(s||"").matchAll(/([\w-]+)\s*=\s*(["'])(.*?)\2/gs))result[m[1].toLowerCase()]=m[3];return result};
 const urlImage=s=>{if(!s)return"";try{const u=new URL(s,SITE);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port?u.href:""}catch{return""}};
+// Report a bounded page type only; never return or log HTML, search terms or identifiers.
+function pageType(html){
+ const sample=String(html||"").slice(0,20000);
+ if(/cf-chl-|challenge-platform|just a moment|attention required/i.test(sample))return "challenge";
+ if(/your ip address (?:has been temporarily banned|is banned)|<title>\s*access denied/i.test(sample))return "access_denied";
+ if(/<p\b[^>]*>\s*(?:No hits found|No results found)\.?\s*<\/p>/i.test(sample))return "empty_results";
+ if(/<title>\s*content warning|you are about to enter|you must be 18/i.test(sample))return "content_notice";
+ if(/(?:\bid|\bclass)\s*=\s*["'][^"']*\b(?:itg|gdt|ptt)\b/i.test(sample))return "listing_markup";
+ return "unexpected_page";
+}
 async function remote(u,payload){
  let resp;try{resp=await fetch(u,{method:payload?"POST":"GET",headers:{"accept":payload?"application/json":"text/html,application/xhtml+xml",...(payload?{"content-type":"application/json"}:{})},body:payload?JSON.stringify(payload):undefined,redirect:"manual",signal:AbortSignal.timeout(12000)})}catch{return{error:"upstream_network_error",status:502}};
  if(resp.status===429)return{error:"upstream_rate_limited",status:429};
@@ -32,14 +42,17 @@ async function remote(u,payload){
  const body=await resp.text();if(body.length>1500000)return{error:"upstream_too_large",status:502};
  // E-Hentai metadata may be sent as text/plain even when the body is valid JSON.
  // Validate the body instead of trusting its MIME type. Never treat HTML or a challenge as JSON.
- if(/cf-chl-|challenge-platform|just a moment|attention required/i.test(body.slice(0,20000)))return{error:"upstream_challenge",status:403};
+ const pageKind=pageType(body);
+ if(pageKind==="challenge")return{error:"upstream_challenge",status:403};
+ if(pageKind==="access_denied")return{error:"upstream_access_denied",status:403};
+ if(!payload&&pageKind==="content_notice")return{error:"upstream_content_notice",status:403};
  if(payload){
    let parsed;try{parsed=JSON.parse(body);}catch{return{error:"upstream_not_json",status:502};}
    if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return{error:"bad_metadata",status:502};
    return{body,parsed};
  }
  if(type&&!/text\/html|application\/xhtml\+xml/i.test(type))return{error:"upstream_content_type",status:502};
- return{body};
+ return{body,pageKind};
 }
 async function apiMeta(items){
  await pace("meta");
@@ -67,12 +80,19 @@ function extractCover(fragment){
 }
 function searchEntries(html){
  const entries=[],seen=new Set();
- for(const m of html.matchAll(/<a\b[^>]*href=["'](?:https:\/\/e-hentai\.org)?\/g\/(\d+)\/([a-z0-9]{6,64})\/?(?:\?[^"']*)?["'][^>]*>[\s\S]*?<\/a>/gi)){
-  const gid=Number(m[1]);if(seen.has(gid))continue;seen.add(gid);
+ for(const m of html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/gi)){
+  const open=m[0].split('>',1)[0];
+  const href=open.match(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/i);
+  if(!href)continue;
+  let target;
+  try{target=new URL((href[1]||href[2]||href[3]).replace(/&amp;/g,"&"),SITE);}catch{continue;}
+  if(target.origin!==SITE||target.username||target.password)continue;
+  const gallery=target.pathname.match(/^\/g\/(\d{1,12})\/([a-z0-9]{6,64})\/?$/i);if(!gallery)continue;
+  const gid=Number(gallery[1]);if(seen.has(gid))continue;seen.add(gid);
   const name=m[0].match(/<div[^>]*class=["'][^"']*glink[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
   const coverTag=m[0].match(/<img\b[^>]*>/i);const img=attrs(coverTag?.[0]||"");
   const cover=extractCover(m[0]);
-  entries.push({gid,token:m[2],url:SITE+"/g/"+gid+"/"+m[2]+"/",title:clean(name?.[1]||img.alt||"").slice(0,260),cover});
+  entries.push({gid,token:gallery[2],url:SITE+"/g/"+gid+"/"+gallery[2]+"/",title:clean(name?.[1]||img.alt||"").slice(0,260),cover});
   if(entries.length>=24)break;
  }
  return entries;
@@ -85,7 +105,7 @@ function catalogEntries(html,gid,token){
 }
 async function api(req){
  const u=new URL(req.url),path=u.pathname;
- if(path==="/api/health")return json({ok:true,service:"eh-lightreader-cloud",version:"1.4.0-pilot.6",r_unchanged:true,userscripts_required:false,real_site_tested:false});
+ if(path==="/api/health")return json({ok:true,service:"eh-lightreader-cloud",version:"1.4.0-pilot.7",r_unchanged:true,userscripts_required:false,real_site_tested:false});
  if(req.method!=="GET")return error("method_not_allowed",405);
  if(path==="/api/search"){
   const q=(u.searchParams.get("q")||"").trim(),page=Number(u.searchParams.get("page")||1),cat=Number(u.searchParams.get("category")||0);
@@ -95,6 +115,7 @@ async function api(req){
   const query=new URLSearchParams({page:String(page-1)});if(q)query.set("f_search",q);if(cat)query.set("f_cats",String(1023-cat));
   const res=await remote(SITE+"/?"+query);if(res.error)return error(res.error,res.status);
   let items=searchEntries(res.body),warnings=[];
+  if(!items.length&&(res.pageKind!=="empty_results"))return json({ok:false,error:"upstream_search_unrecognized",page_type:res.pageKind,retry_after:0},502);
   if(items.length){
    const metadata=await apiMeta(items);
    if(metadata.items){const byId=new Map(metadata.items.map(x=>[Number(x.gid),x]));items=items.map(x=>{const m=byId.get(x.gid)||{};return{...x,title:String(m.title||x.title),cover:urlImage(m.thumb)||x.cover,pages:Number(m.filecount)||0,category:String(m.category||""),tags:Array.isArray(m.tags)?m.tags.slice(0,40):[],metadata_complete:!!m.gid}})}
@@ -126,7 +147,7 @@ async function api(req){
    if(!isGallery(gid,token)||!Number.isInteger(p)||p<0||p>500)return error("bad_request",400);
    await pace("site");
    const res=await remote(SITE+"/g/"+gid+"/"+token+"/"+(p?"?p="+p:""));if(res.error)return error(res.error,res.status);
-   const catalog=catalogEntries(res.body,Number(gid),token);if(!catalog.pages.length)return error("catalog_unavailable");
+   const catalog=catalogEntries(res.body,Number(gid),token);if(!catalog.pages.length)return json({ok:false,error:"catalog_unavailable",page_type:res.pageKind,retry_after:0},502);
    return json({ok:true,...catalog,gid:Number(gid),token,p});
   }
   const value=u.searchParams.get("url")||"";let target;

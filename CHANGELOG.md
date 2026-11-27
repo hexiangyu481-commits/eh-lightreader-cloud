@@ -1,3 +1,8 @@
+## v1.4.0-pilot.7
+
+- Preserve install URL, storage and site boundaries. Add direct original-site recovery on cloud search and catalog failures.
+- Distinguish genuine empty results, unexpected upstream HTML and upstream notices while protecting search data. Accept standard, same-origin gallery href variants. Never fall back to more cloud routes to bypass access or verification.
+
 # EH LightReader Cloud — CHANGELOG
 
 ## v1.4.0-pilot.6 · 2026-10-20

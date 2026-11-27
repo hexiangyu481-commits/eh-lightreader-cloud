@@ -1,18 +1,18 @@
 {
   "project": "EH LightReader Cloud Pilot",
-  "version": "1.4.0-pilot.6",
+  "version": "1.4.0-pilot.7",
   "base_userscripts": "v1.3.2",
   "deployment": {
-    "github_main_merged": true,
-    "cloudflare_worker_deployed": true,
+    "github_main_merged": false,
+    "cloudflare_worker_deployed": false,
     "reason": "Cloudflare account was linked and Worker started, but this connector cannot inspect Cloudflare deployment versions.",
     "r_project_modified": false,
-    "verification": "Cloudflare-linked GitHub repo has pilot.6 source; CI confirms mocked checks, live Cloudflare deployment and real iPhone layout pending. Pilot.5 user screenshot demonstrated real manga images."
+    "verification": "Staged local recovery and response-classification candidate. Verify live version and user workflows after any deployment."
   },
   "tests": {
     "github_actions_offline": "Passed 23/23 offline Node.js tests (syntax + mocked endpoints + isolated reader layout regressions), GitHub Actions run 39310120404, commit deb350162 (2026-10-20).",
-    "cloudflare_live_api": "Unavailable directly from assistant; user to confirm health version 1.4.0-pilot.3 after deployment.",
-    "site_egress": "not_tested",
+    "cloudflare_live_api": "Pilot.6 health/manifest 200; search wrongly returned 200/count 0; the same gallery catalog returned 502 although direct site had entries.",
+    "site_egress": "Existing NAS fallback currently 502 upstream_network_error; not enabled as a fallback.",
     "iphone_pwa": "User iPhone screenshot of pilot.5 showed artwork appearing above the reader controls, unlike the older Userscripts web layout. Pilot.6 separates a fixed header, dedicated image scroll area and footer; requires device retest.",
     "reader_images": "Working sample artwork shown in user screenshots; subsequent pages and Safari visual viewport/layout of pilot.6 not yet checked on device."
   },

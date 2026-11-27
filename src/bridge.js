@@ -8,6 +8,22 @@ const node=(tag,className='',text='')=>{const n=document.createElement(tag);n.cl
 function close(){if(reader){stopReader(reader);reader=null;}if(panel){panel.remove();panel=null;}}
 function open(title){if(!panel){panel=node('div','ehr-cloud');document.body.append(panel);}panel.replaceChildren();panel.scrollTop=0;const head=node('div','ehr-cloud-head');const back=node('button','ehr-cloud-back','←');back.type='button';back.onclick=close;head.append(back,node('h2','',title));panel.append(head);return panel;}
 function message(text){const n=node('p','ehr-cloud-msg',text);panel.append(n);return n;}
+function originalLink(text,url){
+ const a=node('a','ehr-cloud-go ehr-native-link',text);
+ a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';return a;
+}
+function originalSearch(q,cat,page){
+ const u=new URL('https://e-hentai.org/');
+ if(q)u.searchParams.set('f_search',q);
+ if(cat)u.searchParams.set('f_cats',String(1023-cat));
+ if(page>1)u.searchParams.set('page',String(page-1));
+ return originalLink('在 EH 原站搜索 ↗',u.href);
+}
+function originalGallery(x){
+ if(!/^\d{1,12}$/.test(String(x.gid))||!/^[a-z0-9]{6,64}$/i.test(String(x.token)))return null;
+ return originalLink('在 EH 原站打开这本 ↗','https://e-hentai.org/g/'+x.gid+'/'+x.token+'/');
+}
+st.textContent+=' .ehr-native-link{display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box;margin-top:8px}';
 const waitMs=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function call(name,params={},onWait){
   const u=new URL('/api/'+name,location.origin);
@@ -26,7 +42,7 @@ async function call(name,params={},onWait){
         continue;
       }
     }
-    const names={cooldown:'正在等待请求间隔，请稍后重试',upstream_rate_limited:'原网站限制请求频率，已停止请求',upstream_access_denied:'原站拒绝云端访问',upstream_challenge:'网站要求额外验证，已停止访问',upstream_not_json:'元数据接口返回的不是 JSON',upstream_metadata_error:'原站元数据接口报告错误',bad_metadata:'原站元数据内容不可用',upstream_content_type:'原站返回了意外格式的页面',upstream_network_error:'云端网络暂时无法连接站点',catalog_unavailable:'未找到可阅读的目录',image_not_found:'图片地址解析失败'};
+    const names={cooldown:'正在等待请求间隔，请稍后重试',upstream_rate_limited:'原网站限制请求频率，已停止请求',upstream_access_denied:'原站拒绝云端访问',upstream_challenge:'网站要求额外验证，已停止访问',upstream_not_json:'元数据接口返回的不是 JSON',upstream_metadata_error:'原站元数据接口报告错误',bad_metadata:'原站元数据内容不可用',upstream_content_type:'原站返回了意外格式的页面',upstream_network_error:'云端网络暂时无法连接站点',upstream_content_notice:'请到原站查看访问提示',upstream_search_unrecognized:'云端没读出原站的搜索结果',catalog_unavailable:'云端没读出原站目录',image_not_found:'图片地址解析失败'};
     throw new Error(names[d.error]||d.error||'网络请求失败');
   }
   throw new Error('本地请求等待次数已达上限，请稍后再试');
@@ -53,9 +69,9 @@ async function search(q,category=0,page=1){
       card.append(info);card.onclick=()=>detail(x);grid.append(card);
     }
     panel.append(grid);
-    if(!data.count)message('没有匹配结果，或者网站页面结构发生变化。');
+    if(!data.count)message('原站没有匹配结果。');
     const next=node('button','ehr-cloud-go','下一页 →');next.onclick=()=>search(q,category,page+1);panel.append(next);
-  }catch(e){if(m.isConnected)m.textContent='搜索失败：'+e.message;}
+  }catch(e){if(panel===active&&m.isConnected){m.textContent='搜索失败：'+e.message;panel.append(originalSearch(q,category,page));}}
 }
 async function detail(x){
   open('作品详情');const active=panel;const m=message('正在加载作品信息…');
@@ -385,7 +401,9 @@ async function read(x){
    if(reader!==r||r.stopped)return;
    m.textContent='目录加载失败：'+e.message;
    const retry=node('button','ehr-cloud-go','重试目录');retry.onclick=()=>read(x);
-   panel.append(retry);
+   const links=node('div','ehr-cloud-actions');links.append(retry);
+   const source=originalGallery(x);if(source)links.append(source);
+   panel.append(links);
  }
 }
 document.addEventListener('submit',e=>{if(!e.target.matches('form.search'))return;e.preventDefault();e.stopImmediatePropagation();search(term());},true);
