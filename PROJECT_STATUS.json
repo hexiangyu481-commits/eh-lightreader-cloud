@@ -1,6 +1,6 @@
 {
   "project": "EH LightReader Cloud Pilot",
-  "version": "1.4.0-pilot.7",
+  "version": "1.4.0-pilot.8",
   "base_userscripts": "v1.3.2",
   "deployment": {
     "github_main_merged": false,

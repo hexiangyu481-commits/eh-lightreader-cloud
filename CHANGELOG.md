@@ -1,3 +1,8 @@
+## v1.4.0-pilot.8
+
+- Add optional, collapsed P-site and Yandex launch links to the EH home screen. Site pages are never framed or fetched by EH.
+- The search box keyword is handed to the selected site on click only. EH storage and the web app identity are unchanged.
+
 ## v1.4.0-pilot.7
 
 - Preserve install URL, storage and site boundaries. Add direct original-site recovery on cloud search and catalog failures.

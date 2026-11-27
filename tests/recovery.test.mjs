@@ -29,5 +29,5 @@ test('browser recovery is same-origin for app requests and has explicit original
  assert.doesNotThrow(()=>new Function(bridgeScript));
  assert.match(bridgeScript,/originalSearch\(q,category,page\)/);
  assert.match(bridgeScript,/const source=originalGallery\(x\)/);
- assert.doesNotMatch(bridgeScript,/pornhub|yandex|translate/);
+ assert.doesNotMatch(bridgeScript,/translate|createElement\([\x27\x22]iframe/);
 });

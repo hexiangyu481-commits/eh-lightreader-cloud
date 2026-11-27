@@ -406,6 +406,33 @@ async function read(x){
    panel.append(links);
  }
 }
+function addSiteEntrances(){
+ const form=document.querySelector('form.search');
+ const brand=document.querySelector('.brand-name');
+ const mount=form||brand;
+ if(!mount||document.getElementById('ehr-site-launcher'))return;
+ const launcher=node('details','ehr-site-launcher');launcher.id='ehr-site-launcher';
+ launcher.append(node('summary','','站点入口'));
+ const links=node('div','ehr-site-links');
+ for(const [label,origin,path,param] of [
+  ['P 站','https://www.pornhub.com','/video/search','search'],
+  ['Yandex','https://yandex.tm','/search/','text']
+ ]){
+  const link=originalLink(label+' ↗',origin+'/');
+  // Native navigation only. Do not submit, store or transfer a term on load or while typing.
+  link.addEventListener('click',()=>{
+   const q=(document.querySelector('#searchInput')?.value||'').trim();
+   const u=new URL(origin+'/');
+   if(q){u.pathname=path;u.searchParams.set(param,q.slice(0,200));}
+   link.href=u.href;
+  });
+  links.append(link);
+ }
+ launcher.append(links,node('p','ehr-cloud-hint','点选后打开原站；有关键词就带过去。原站的新排版由 Safari 扩展提供。'));
+ mount.after(launcher);
+}
+st.textContent+=' .ehr-site-launcher{margin:8px 0 12px;padding:0 10px;color:var(--fg,#f6f4ff);border:1px solid var(--stroke,#777);border-radius:12px;background:var(--panel,#222)}.ehr-site-launcher summary{line-height:44px;cursor:pointer;font-size:14px}.ehr-site-links{display:flex;gap:8px;flex-wrap:wrap}.ehr-site-launcher .ehr-native-link{min-height:44px}';
+addSiteEntrances();
 document.addEventListener('submit',e=>{if(!e.target.matches('form.search'))return;e.preventDefault();e.stopImmediatePropagation();search(term());},true);
 document.addEventListener('click',e=>{const tile=e.target.closest('button.tile');if(tile){e.preventDefault();e.stopImmediatePropagation();search(term(),categories[tile.querySelector('strong')?.textContent?.trim()]||0);return;}const a=e.target.closest('a.cover');if(a){const m=a.href.match(/^https:\/\/(?:e-hentai\.org|exhentai\.org)\/g\/(\d+)\/([a-z0-9]+)\/?$/i);if(m){e.preventDefault();e.stopImmediatePropagation();detail({gid:Number(m[1]),token:m[2],url:'https://e-hentai.org/g/'+m[1]+'/'+m[2]+'/',title:a.closest('.book')?.querySelector('h3')?.textContent||''});}}if(e.target.closest('nav button[data-tab]')&&panel)close();},true);
 const label=node('small','',' · ☁ 云端试验版');label.style.color='#ae9bff';document.querySelector('.brand-name')?.append(label);
