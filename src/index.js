@@ -123,8 +123,23 @@ function catalogEntries(html,gid,token){
  let dirCount=1;for(let m of html.matchAll(/(?:https:\/\/e-hentai\.org)?\/g\/(\d+)\/([a-z0-9]+)\/\?p=(\d{1,3})/gi)){if(Number(m[1])===gid&&m[2].toLowerCase()===token.toLowerCase())dirCount=Math.max(dirCount,Number(m[3])+1)}
  return{pages,directory_pages:dirCount};
 }
+// Short-lived private diagnostic for the fixed, unauthenticated empty search.
+async function inspectEmptySearch(req,u) {
+ if(req.method!=="GET"||u.search||Date.now()>1795837162004||!req.headers.has("Authorization"))return error("not_found",404);
+ const auth=req.headers.get("Authorization");
+ if(!/^Bearer [A-Za-z0-9_-]{43}$/.test(auth))return error("not_found",404);
+ const digest=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(auth.slice(7))))].map(n=>n.toString(16).padStart(2,"0")).join("");
+ if(digest!=="1469e88061f04e3009f6578ff41a9a6b673de51ab883d4ff400c156e221e7ba9")return error("not_found",404);
+ await pace("site");
+ const res=await remote(SITE+"/?page=0");
+ if(res.error)return json({state:res.error},res.status);
+ if(res.pageKind!=="unexpected_text"||res.body.length>1024||searchEntries(res.body).length)return json({page_type:res.pageKind,diagnostic:res.diagnostic});
+ const message=res.body.replace(/<[^>]+>/g," ").replace(/https?:\/\/\S+|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|\b(?:\d{1,3}\.){3}\d{1,3}\b/gi,"[redacted]").replace(/[\u0000-\u001f]+/g," ").trim();
+ return json({page_type:res.pageKind,diagnostic:res.diagnostic,message});
+}
 async function api(req){
  const u=new URL(req.url),path=u.pathname;
+ if(path==="/api/_empty-search-diagnostic")return inspectEmptySearch(req,u);
  if(path==="/api/health")return json({ok:true,service:"eh-lightreader-cloud",version:"1.4.0-pilot.9",r_unchanged:true,userscripts_required:false,real_site_tested:false});
  if(req.method!=="GET")return error("method_not_allowed",405);
  if(path==="/api/search"){
