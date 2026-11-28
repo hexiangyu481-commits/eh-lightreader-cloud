@@ -33,3 +33,14 @@ test('browser recovery is same-origin for app requests and has explicit original
  assert.match(bridgeScript,/const source=originalGallery\(x\)/);
  assert.doesNotMatch(bridgeScript,/translate|createElement\([\x27\x22]iframe/);
 });
+
+test('failure diagnostics are limited to fixed values and exclude private inputs',async()=>{
+ const restore=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>new Response('Forbidden. private body marker.',{headers:{'content-type':'text/html'}});
+  const r=await cloud.fetch(new Request('https://example.com/api/search?q=private-query-marker'),{});
+  const d=await r.text();
+  assert.doesNotMatch(d,/private body marker|private-query-marker|Forbidden/);
+  assert.deepEqual(JSON.parse(d).diagnostic,{upstream_status:200,format:'text/html',encoding:'none_or_other',size:'small',body_hint:'access_policy'});
+ }finally{globalThis.fetch=restore;}
+});

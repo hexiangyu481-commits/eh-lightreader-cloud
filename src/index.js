@@ -34,6 +34,23 @@ function pageType(html){
  if(/<title\b[^>]*>[^<]{0,200}E-Hentai/i.test(sample)||/\bid=["']f_search["']/i.test(sample))return "site_shell";
  return /<html\b|<!doctype\s+html/i.test(sample)?"unexpected_html":"unexpected_text";
 }
+// Only fixed categories, never body contents, URLs or query strings.
+function atypicalResponse(response, body){
+ const sample=body.slice(0,4096);
+ const kind=[
+  ["request_rate",/\b(?:excessive (?:pageloads|requests)|too many requests|rate limit(?:ed| exceeded)?|slow down)\b/i],
+  ["access_policy",/\b(?:forbidden|access (?:denied|restricted|blocked)|not (?:allowed|permitted) to access|(?:ip|network|datacenter|automated requests?) (?:is|are) (?:blocked|not allowed))\b/i],
+  ["temporary_unavailable",/\b(?:service unavailable|maintenance|temporarily unavailable|bad gateway|upstream connect error)\b/i],
+  ["edge_error",/\b(?:error(?: code)?\s*:?\s*10(?:10|15|16|19|20|60)|cloudflare ray id)\b/i]
+ ].find(([,pattern])=>pattern.test(sample))?.[0];
+ const garbled=(sample.match(/[\ufffd\0]/g)||[]).length>sample.length*0.08;
+ const enc=(response.headers.get("content-encoding")||"").toLowerCase().trim();
+ const type=(response.headers.get("content-type")||"").split(";",1)[0].toLowerCase().trim();
+ return {upstream_status:response.status,format:["text/html","application/xhtml+xml","text/plain"].includes(type)?type:"other",
+   encoding:["gzip","br","deflate","zstd"].includes(enc)?enc:"none_or_other",
+   size:body.length<128?"small":body.length<1024?"short":body.length<20000?"medium":"large",
+   body_hint:kind||(garbled?"undecodable":/^\s*</.test(sample)?"markup_fragment":"unknown")};
+}
 async function remote(u,payload){
  let resp;try{resp=await fetch(u,{method:payload?"POST":"GET",headers:{"accept":payload?"application/json":"text/html,application/xhtml+xml",...(payload?{"content-type":"application/json"}:{})},body:payload?JSON.stringify(payload):undefined,redirect:"manual",signal:AbortSignal.timeout(12000)})}catch{return{error:"upstream_network_error",status:502}};
  if(resp.status===429)return{error:"upstream_rate_limited",status:429};
@@ -55,7 +72,7 @@ async function remote(u,payload){
    return{body,parsed};
  }
  if(type&&!/text\/html|application\/xhtml\+xml/i.test(type))return{error:"upstream_content_type",status:502};
- return{body,pageKind};
+ return{body,pageKind,...(pageKind.startsWith("unexpected_")||pageKind==="empty_body"?{diagnostic:atypicalResponse(resp,body)}:{})};
 }
 async function apiMeta(items){
  await pace("meta");
@@ -118,7 +135,7 @@ async function api(req){
   const query=new URLSearchParams({page:String(page-1)});if(q)query.set("f_search",q);if(cat)query.set("f_cats",String(1023-cat));
   const res=await remote(SITE+"/?"+query);if(res.error)return error(res.error,res.status);
   let items=searchEntries(res.body),warnings=[];
-  if(!items.length&&(res.pageKind!=="empty_results"))return json({ok:false,error:"upstream_search_unrecognized",page_type:res.pageKind,retry_after:0},502);
+  if(!items.length&&(res.pageKind!=="empty_results"))return json({ok:false,error:"upstream_search_unrecognized",page_type:res.pageKind,...(res.diagnostic?{diagnostic:res.diagnostic}:{}),retry_after:0},502);
   if(items.length){
    const metadata=await apiMeta(items);
    if(metadata.items){const byId=new Map(metadata.items.map(x=>[Number(x.gid),x]));items=items.map(x=>{const m=byId.get(x.gid)||{};return{...x,title:String(m.title||x.title),cover:urlImage(m.thumb)||x.cover,pages:Number(m.filecount)||0,category:String(m.category||""),tags:Array.isArray(m.tags)?m.tags.slice(0,40):[],metadata_complete:!!m.gid}})}
@@ -150,7 +167,7 @@ async function api(req){
    if(!isGallery(gid,token)||!Number.isInteger(p)||p<0||p>500)return error("bad_request",400);
    await pace("site");
    const res=await remote(SITE+"/g/"+gid+"/"+token+"/"+(p?"?p="+p:""));if(res.error)return error(res.error,res.status);
-   const catalog=catalogEntries(res.body,Number(gid),token);if(!catalog.pages.length)return json({ok:false,error:"catalog_unavailable",page_type:res.pageKind,retry_after:0},502);
+   const catalog=catalogEntries(res.body,Number(gid),token);if(!catalog.pages.length)return json({ok:false,error:"catalog_unavailable",page_type:res.pageKind,...(res.diagnostic?{diagnostic:res.diagnostic}:{}),retry_after:0},502);
    return json({ok:true,...catalog,gid:Number(gid),token,p});
   }
   const value=u.searchParams.get("url")||"";let target;
