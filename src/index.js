@@ -23,13 +23,16 @@ const attrs=s=>{let result={};for(let m of String(s||"").matchAll(/([\w-]+)\s*=\
 const urlImage=s=>{if(!s)return"";try{const u=new URL(s,SITE);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port?u.href:""}catch{return""}};
 // Report a bounded page type only; never return or log HTML, search terms or identifiers.
 function pageType(html){
- const sample=String(html||"").slice(0,20000);
+ const body=String(html||"");
+ if(!body.trim())return "empty_body";
+ const sample=body.slice(0,20000);
  if(/cf-chl-|challenge-platform|just a moment|attention required/i.test(sample))return "challenge";
  if(/your ip address (?:has been temporarily banned|is banned)|<title>\s*access denied/i.test(sample))return "access_denied";
  if(/<p\b[^>]*>\s*(?:No hits found|No results found)\.?\s*<\/p>/i.test(sample))return "empty_results";
  if(/<title>\s*content warning|you are about to enter|you must be 18/i.test(sample))return "content_notice";
  if(/(?:\bid|\bclass)\s*=\s*["'][^"']*\b(?:itg|gdt|ptt)\b/i.test(sample))return "listing_markup";
- return "unexpected_page";
+ if(/<title\b[^>]*>[^<]{0,200}E-Hentai/i.test(sample)||/\bid=["']f_search["']/i.test(sample))return "site_shell";
+ return /<html\b|<!doctype\s+html/i.test(sample)?"unexpected_html":"unexpected_text";
 }
 async function remote(u,payload){
  let resp;try{resp=await fetch(u,{method:payload?"POST":"GET",headers:{"accept":payload?"application/json":"text/html,application/xhtml+xml",...(payload?{"content-type":"application/json"}:{})},body:payload?JSON.stringify(payload):undefined,redirect:"manual",signal:AbortSignal.timeout(12000)})}catch{return{error:"upstream_network_error",status:502}};
@@ -105,7 +108,7 @@ function catalogEntries(html,gid,token){
 }
 async function api(req){
  const u=new URL(req.url),path=u.pathname;
- if(path==="/api/health")return json({ok:true,service:"eh-lightreader-cloud",version:"1.4.0-pilot.8",r_unchanged:true,userscripts_required:false,real_site_tested:false});
+ if(path==="/api/health")return json({ok:true,service:"eh-lightreader-cloud",version:"1.4.0-pilot.9",r_unchanged:true,userscripts_required:false,real_site_tested:false});
  if(req.method!=="GET")return error("method_not_allowed",405);
  if(path==="/api/search"){
   const q=(u.searchParams.get("q")||"").trim(),page=Number(u.searchParams.get("page")||1),cat=Number(u.searchParams.get("category")||0);

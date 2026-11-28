@@ -12,17 +12,19 @@ test('upstream gates and genuine empty pages are distinguished without a second 
  const restore=globalThis.fetch;let called=0;
  const page=(content)=>new Response(content,{headers:{'content-type':'text/html'}});
  try{
-  for(const [i,html,status,error] of [
+  for(const [i,html,status,error,kind] of [
    [1,'<p>No hits found</p>',200,undefined],
-   [2,'<html><title>Welcome</title></html>',502,'upstream_search_unrecognized'],
+   [2,'<html><title>Welcome</title></html>',502,'upstream_search_unrecognized','unexpected_html'],
    [3,'<html><p>Your IP address has been temporarily banned</p></html>',403,'upstream_access_denied'],
-   [4,'<html><title>Content Warning</title></html>',403,'upstream_content_notice']]){
+   [4,'<html><title>Content Warning</title></html>',403,'upstream_content_notice'],
+   [5,' ',502,'upstream_search_unrecognized','empty_body'],
+   [6,'<html><title>E-Hentai Galleries</title><input id="f_search"></html>',502,'upstream_search_unrecognized','site_shell']]){
    globalThis.fetch=async()=>{called++;return page(html);};
    const r=await cloud.fetch(new Request('https://example.com/api/search?q=layout-recovery-'+i),{});
-   const j=await r.json();assert.equal(r.status,status);assert.equal(j.error,error);
+   const j=await r.json();assert.equal(r.status,status);assert.equal(j.error,error);assert.equal(j.page_type,kind);
    if(status===200)assert.equal(j.count,0);
   }
-  assert.equal(called,4);
+  assert.equal(called,6);
  }finally{globalThis.fetch=restore;}
 });
 test('browser recovery is same-origin for app requests and has explicit original-site links on failures',()=>{

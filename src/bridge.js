@@ -12,12 +12,15 @@ function originalLink(text,url){
  const a=node('a','ehr-cloud-go ehr-native-link',text);
  a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';return a;
 }
-function originalSearch(q,cat,page){
+function originalSearchUrl(q,cat,page){
  const u=new URL('https://e-hentai.org/');
  if(q)u.searchParams.set('f_search',q);
  if(cat)u.searchParams.set('f_cats',String(1023-cat));
  if(page>1)u.searchParams.set('page',String(page-1));
- return originalLink('在 EH 原站搜索 ↗',u.href);
+ return u.href;
+}
+function originalSearch(q,cat,page){
+ return originalLink('在 EH 原站搜索 ↗',originalSearchUrl(q,cat,page));
 }
 function originalGallery(x){
  if(!/^\d{1,12}$/.test(String(x.gid))||!/^[a-z0-9]{6,64}$/i.test(String(x.token)))return null;
@@ -68,7 +71,7 @@ async function search(q,category=0,page=1){
       info.append(node('strong','',x.title||'无标题作品'),node('small','',(x.category||'漫画')+(x.pages?' · '+x.pages+' 页':'')));
       card.append(info);card.onclick=()=>detail(x);grid.append(card);
     }
-    panel.append(grid);
+    panel.append(grid,originalSearch(q,category,page));
     if(!data.count)message('原站没有匹配结果。');
     const next=node('button','ehr-cloud-go','下一页 →');next.onclick=()=>search(q,category,page+1);panel.append(next);
   }catch(e){if(panel===active&&m.isConnected){m.textContent='搜索失败：'+e.message;panel.append(originalSearch(q,category,page));}}
@@ -98,7 +101,7 @@ async function detail(x){
     const row={url:x.url,title:d.title||x.title||'',cover:d.cover||'',category:d.category||'',tags:d.tags||[],savedAt:Date.now()};
     localStorage.setItem(key,JSON.stringify([row,...saved.filter(a=>a.url!==row.url)].slice(0,100)));shelf.textContent='已收藏 ✓';
   }catch{shelf.textContent='收藏失败';}};
-  actions.append(view,shelf);panel.append(actions,node('p','ehr-cloud-hint','漫画目录和图片加载需要另外验证；如网站限制直接访问，将提示错误，不会绕过限制。'));
+  actions.append(view,shelf);const source=originalGallery(x);if(source)actions.append(source);panel.append(actions,node('p','ehr-cloud-hint','漫画目录和图片加载需要另外验证；如网站限制直接访问，将提示错误，不会绕过限制。'));
 }
 
 const MODE_KEY='ehrweb:v1:readerMode';
@@ -412,6 +415,10 @@ function addSiteEntrances(){
  const mount=form||brand;
  if(!mount||document.getElementById('ehr-site-launcher'))return;
  const launcher=node('details','ehr-site-launcher');launcher.id='ehr-site-launcher';
+ const fallback=node('div','ehr-source-access');
+ const direct=originalSearch('',0,1);
+ direct.addEventListener('click',()=>{direct.href=originalSearchUrl(term(),0,1);});
+ fallback.append(direct,node('span','ehr-cloud-hint','不走云端，直接用原站搜索。'));
  launcher.append(node('summary','','站点入口'));
  const links=node('div','ehr-site-links');
  for(const [label,origin,path,param] of [
@@ -429,9 +436,10 @@ function addSiteEntrances(){
   links.append(link);
  }
  launcher.append(links,node('p','ehr-cloud-hint','点选后打开原站；有关键词就带过去。原站的新排版由 Safari 扩展提供。'));
- mount.after(launcher);
+ mount.after(fallback,launcher);
 }
 st.textContent+=' .ehr-site-launcher{margin:8px 0 12px;padding:0 10px;color:var(--fg,#f6f4ff);border:1px solid var(--stroke,#777);border-radius:12px;background:var(--panel,#222)}.ehr-site-launcher summary{line-height:44px;cursor:pointer;font-size:14px}.ehr-site-links{display:flex;gap:8px;flex-wrap:wrap}.ehr-site-launcher .ehr-native-link{min-height:44px}';
+st.textContent+=' .ehr-source-access{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px}.ehr-source-access .ehr-native-link{margin:0}';
 addSiteEntrances();
 document.addEventListener('submit',e=>{if(!e.target.matches('form.search'))return;e.preventDefault();e.stopImmediatePropagation();search(term());},true);
 document.addEventListener('click',e=>{const tile=e.target.closest('button.tile');if(tile){e.preventDefault();e.stopImmediatePropagation();search(term(),categories[tile.querySelector('strong')?.textContent?.trim()]||0);return;}const a=e.target.closest('a.cover');if(a){const m=a.href.match(/^https:\/\/(?:e-hentai\.org|exhentai\.org)\/g\/(\d+)\/([a-z0-9]+)\/?$/i);if(m){e.preventDefault();e.stopImmediatePropagation();detail({gid:Number(m[1]),token:m[2],url:'https://e-hentai.org/g/'+m[1]+'/'+m[2]+'/',title:a.closest('.book')?.querySelector('h3')?.textContent||''});}}if(e.target.closest('nav button[data-tab]')&&panel)close();},true);

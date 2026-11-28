@@ -1,13 +1,13 @@
 {
   "project": "EH LightReader Cloud Pilot",
-  "version": "1.4.0-pilot.8",
+  "version": "1.4.0-pilot.9",
   "base_userscripts": "v1.3.2",
   "deployment": {
     "github_main_merged": false,
     "cloudflare_worker_deployed": false,
-    "reason": "Cloudflare account was linked and Worker started, but this connector cannot inspect Cloudflare deployment versions.",
+    "reason": "Release candidate adds an explicit original-site route while cloud search is returning an unrecognized upstream response.",
     "r_project_modified": false,
-    "verification": "Staged local recovery and response-classification candidate. Verify live version and user workflows after any deployment."
+    "verification": "Verify live health, search classification and homepage bridge after deployment."
   },
   "tests": {
     "github_actions_offline": "Passed 23/23 offline Node.js tests (syntax + mocked endpoints + isolated reader layout regressions), GitHub Actions run 39310120404, commit deb350162 (2026-10-20).",
@@ -23,7 +23,7 @@
     "Short best-effort 950ms Worker-isolate pacing does not guarantee global limits; actual source 403/429/challenges are never bypassed or automatically retried."
   ],
   "next": [
-    "Confirm production /api/health shows 1.4.0-pilot.6 after Cloudflare deploy.",
+    "Confirm production /api/health shows 1.4.0-pilot.9 and verify actual search outcomes.",
     "Open a long vertical manga in iPhone Safari; verify no image appears above the pinned header, and bottom pager remains in place.",
     "Switch between continuous and horizontal swipe; test progress save, scrolled image loading, return to gallery and long-book memory.",
     "If a layout gap remains, collect the screenshot and iOS Safari/standalone mode; retain stable v1.3.2 Userscripts until confirmed."

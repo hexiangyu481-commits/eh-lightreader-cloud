@@ -1,3 +1,8 @@
+## v1.4.0-pilot.9
+
+- Make direct EH search available on the home screen before a cloud request and add the original gallery link on detail pages. The direct links work without Userscripts and send the search term only when explicitly opened.
+- Report coarse page classifications for blank and unrecognized upstream replies. No raw HTML, request terms or credentials are logged. Cloud search availability still depends on the upstream response.
+
 ## v1.4.0-pilot.8
 
 - Add optional, collapsed P-site and Yandex launch links to the EH home screen. Site pages are never framed or fetched by EH.
