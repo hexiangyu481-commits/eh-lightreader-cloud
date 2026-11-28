@@ -27,6 +27,7 @@ function pageType(html){
  if(!body.trim())return "empty_body";
  const sample=body.slice(0,20000);
  if(/cf-chl-|challenge-platform|just a moment|attention required/i.test(sample))return "challenge";
+ if(/\b(?:this|your) IP address has been temporarily banned due to an excessive request rate\b/i.test(sample))return "request_rate";
  if(/your ip address (?:has been temporarily banned|is banned)|<title>\s*access denied/i.test(sample))return "access_denied";
  if(/<p\b[^>]*>\s*(?:No hits found|No results found)\.?\s*<\/p>/i.test(sample))return "empty_results";
  if(/<title>\s*content warning|you are about to enter|you must be 18/i.test(sample))return "content_notice";
@@ -64,6 +65,7 @@ async function remote(u,payload){
  // Validate the body instead of trusting its MIME type. Never treat HTML or a challenge as JSON.
  const pageKind=pageType(body);
  if(pageKind==="challenge")return{error:"upstream_challenge",status:403};
+ if(pageKind==="request_rate")return{error:"upstream_rate_limited",status:429};
  if(pageKind==="access_denied")return{error:"upstream_access_denied",status:403};
  if(!payload&&pageKind==="content_notice")return{error:"upstream_content_notice",status:403};
  if(payload){

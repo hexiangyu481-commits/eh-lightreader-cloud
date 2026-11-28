@@ -18,13 +18,14 @@ test('upstream gates and genuine empty pages are distinguished without a second 
    [3,'<html><p>Your IP address has been temporarily banned</p></html>',403,'upstream_access_denied'],
    [4,'<html><title>Content Warning</title></html>',403,'upstream_content_notice'],
    [5,' ',502,'upstream_search_unrecognized','empty_body'],
-   [6,'<html><title>E-Hentai Galleries</title><input id="f_search"></html>',502,'upstream_search_unrecognized','site_shell']]){
+   [6,'<html><title>E-Hentai Galleries</title><input id="f_search"></html>',502,'upstream_search_unrecognized','site_shell'],
+   [7,'This IP address has been temporarily banned due to an excessive request rate.',429,'upstream_rate_limited']]){
    globalThis.fetch=async()=>{called++;return page(html);};
    const r=await cloud.fetch(new Request('https://example.com/api/search?q=layout-recovery-'+i),{});
    const j=await r.json();assert.equal(r.status,status);assert.equal(j.error,error);assert.equal(j.page_type,kind);
    if(status===200)assert.equal(j.count,0);
   }
-  assert.equal(called,6);
+  assert.equal(called,7);
  }finally{globalThis.fetch=restore;}
 });
 test('browser recovery is same-origin for app requests and has explicit original-site links on failures',()=>{
